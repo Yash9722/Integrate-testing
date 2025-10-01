@@ -1,0 +1,39 @@
+version: 0.2
+
+env:
+  variables:
+    REGION: "ap-south-1" # change if needed
+
+phases:
+  pre_build:
+    commands:
+      - echo "Installing docker-compose (if needed) and checking docker"
+      - nohup /usr/local/bin/dockerd &>/tmp/dockerd.log &
+      - timeout 15 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done' || (cat /tmp/dockerd.log && exit 1)
+      - echo Logging in to ECR...
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_A=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/service-a
+      - ECR_B=$ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com/service-b
+      - aws --version
+      - aws ecr get-login-password --region $REGION | docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$REGION.amazonaws.com
+
+  build:
+    commands:
+      - echo "Running docker-compose integration test"
+      - docker-compose -f docker-compose.test.yml up -d --build
+      - chmod +x tests/integration_test.sh
+      - ./tests/integration_test.sh
+      - echo "Tests passed - building images for ECR"
+      - docker build -t $ECR_A:latest ./service-a
+      - docker build -t $ECR_B:latest ./service-b
+
+  post_build:
+    commands:
+      - echo "Pushing images to ECR"
+      - docker push $ECR_A:latest
+      - docker push $ECR_B:latest
+      - echo "Completed."
+
+artifacts:
+  files:
+    - appspec.yml

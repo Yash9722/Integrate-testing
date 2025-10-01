@@ -1,0 +1,22 @@
+version: "3.8"
+services:
+  service-b:
+    build: ./service-b
+    environment:
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpass
+      POSTGRES_DB: testdb
+    ports:
+      - "5432:5432"
+  service-a:
+    build: ./service-a
+    environment:
+      PGHOST: service-b
+      PGPORT: 5432
+      PGUSER: testuser
+      PGPASSWORD: testpass
+      PGDATABASE: testdb
+    ports:
+      - "8080:8080"
+    depends_on:
+      - service-b

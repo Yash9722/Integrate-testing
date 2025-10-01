@@ -1,0 +1,2 @@
+# Placeholder appspec; adapt if using CodeDeploy. For ECS, CodePipeline's ECS deploy stage will use a task definition.
+version: 0.0
